@@ -33,7 +33,7 @@ class Cache_Cozy_Tick_Node extends Timer_Node {
 	/** Positional args parsed via node_schema(). */
 	use Schema_Reflection;
 
-	/** DEFAULT tick cadence + the static handler's stale-drop fallback (when a job carries no `interval`). */
+	/** Default tick cadence, and the stale-drop age when a job's `interval` is not numeric. */
 	public const INTERVAL_SECONDS = 60;
 
 	/** Job handler name — shared by the enqueue (fire) and the registration so they can't drift. */
@@ -56,8 +56,9 @@ class Cache_Cozy_Tick_Node extends Timer_Node {
 
 	/**
 	 * Positional args via Schema_Reflection: `<interval_seconds> <path> <cold_groups>`.
-	 * Empty string keeps every default; set_timer() (re)starts the _router heartbeat
-	 * hitchhike — the debounce is the real cadence gate, so the ~5s poll is plenty.
+	 * No tokens keeps every default; an interval below 1 is refused, assigning
+	 * nothing. set_timer() (re)starts the _router heartbeat hitchhike — the
+	 * debounce is the real cadence gate, so the ~5s poll is plenty.
 	 *
 	 * @param list<string>|null $args Positional argument tokens (null = getter).
 	 */
@@ -65,10 +66,19 @@ class Cache_Cozy_Tick_Node extends Timer_Node {
 		if ( null === $args ) {
 			return $this->arguments;
 		}
-		$this->arguments = $args;
 		if ( [] !== $args ) {
+			$kept = [ $this->interval_seconds, $this->path, $this->cold_groups ];
 			$this->parse_schema_args( $args );
+			// Below 1s, handle_job() would drop every job as stale.
+			if ( $this->interval_seconds < 1 ) {
+				$refused = $this->interval_seconds;
+				[ $this->interval_seconds, $this->path, $this->cold_groups ] = $kept;
+				throw new \InvalidArgumentException(
+					\esc_html( "Bad arguments for Cache_Cozy_Tick '{$this->name}': interval_seconds must be at least 1, got " . Core::as_string( $refused ) )
+				);
+			}
 		}
+		$this->arguments = $args;
 		$this->set_timer();
 		return $this->arguments;
 	}
@@ -138,10 +148,10 @@ class Cache_Cozy_Tick_Node extends Timer_Node {
 	 * JobWorker handler: fire the single-flight warm loopback, unless the job has
 	 * been queued for >= one full interval (a newer tick is already coming, so
 	 * skip the stale one). There is no uniform stale-drop in JobWorker — each
-	 * handler enforces its own age (cf. RemoteManager::STALE_THRESHOLD = 600s).
+	 * handler enforces its own age.
 	 *
 	 * @param string              $id         The warmed path; names this job's request context.
-	 * @param array<string,mixed> $parameters Job parameters (`queued_at`).
+	 * @param array<string,mixed> $parameters Job parameters (`queued_at`, `interval`, `path`, `cold_groups`).
 	 */
 	public static function handle_job( string $id, array $parameters ): void {
 		if ( ! isset( $parameters['queued_at'], $parameters['interval'], $parameters['path'], $parameters['cold_groups'] ) ) {
@@ -167,7 +177,7 @@ class Cache_Cozy_Tick_Node extends Timer_Node {
 			'category'     => 'Control',
 			'description'  => 'Queues a cache_cozy JobWorker job (default every 60s); self-starts in arguments(). Positional args: <interval_seconds> <path> <cold_groups>.',
 			'arguments'    => [
-				[ 'name' => 'interval_seconds', 'type' => 'int',    'default' => self::INTERVAL_SECONDS, 'description' => 'How often to enqueue a cache-warm job, in seconds (default 60).' ],
+				[ 'name' => 'interval_seconds', 'type' => 'int',    'default' => self::INTERVAL_SECONDS, 'description' => 'How often to enqueue a cache-warm job, in seconds; at least 1 (default 60).' ],
 				[ 'name' => 'path',             'type' => 'string', 'default' => '/', 'description' => 'URL path to keep warm (default / — the homepage).' ],
 				[ 'name' => 'cold_groups',      'type' => 'string', 'default' => '', 'description' => 'Comma-separated cache groups to warm; empty uses the drop-in default cold_groups().' ],
 			],

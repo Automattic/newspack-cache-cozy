@@ -268,6 +268,27 @@ class CacheCozyTickTest extends TestCase {
 		);
 	}
 
+	public function test_arguments_refuses_a_zero_interval_and_keeps_its_defaults(): void {
+		// A 0s interval makes handle_job() drop every job as stale, since
+		// age >= 0 always holds, so the warmer would never run. The substrate
+		// already refuses a negative token; the node refuses 0 itself.
+		$router = new Router_Node();
+		$router->name( '_router' );
+
+		$node = new Cache_Cozy_Tick_Node();
+		$node->name( 'cache-cozy:tick' );
+
+		try {
+			$node->arguments( [ '0', '/refused-path' ] );
+			$this->fail( 'a 0s interval must be refused' );
+		} catch ( \InvalidArgumentException $e ) {
+			$this->assertStringStartsWith( 'Bad arguments for Cache_Cozy_Tick ', $e->getMessage() );
+			$this->assertStringEndsWith( 'interval_seconds must be at least 1, got 0', $e->getMessage() );
+		}
+		$this->assertSame( Cache_Cozy_Tick_Node::INTERVAL_SECONDS, $this->interval_seconds( $node ) );
+		$this->assertSame( '/', $this->path( $node ), 'a refused load assigns no argument' );
+	}
+
 	// ── fire(): per-instance interval governs the debounce ───────────────────
 
 	public function test_fire_honors_per_instance_interval(): void {

@@ -7,7 +7,8 @@
  *
  * Deploy: copy to wp-content/mu-plugins/01-newspack-cache-cozy.php. Drop-in,
  * not a plugin — runs regardless of which plugins are active. Persistent state
- * is one cron event + one secret option.
+ * is the secret and auth options, the lock transient, and a cron event only
+ * when an operator schedules one.
  *
  * @package Newspack_Cache_Cozy
  */

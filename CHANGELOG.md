@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The release workflow builds with read-only permissions and publishes from a separate job.
 
+### Fixed
+
+- **`make_node Cache_Cozy_Tick <name> 0` is refused, naming the value.** A 0-second interval was accepted, and then every warm job was dropped as stale, so the warmer never ran.
+- Four comments now match the code: the `INTERVAL_SECONDS` docblock, `handle_job()`'s docblock, the drop-in's list of the state it keeps, and `uninstall.php`'s header, which named the wrong plugin.
+
 ## [0.6.9] - 2026-11-12
 
 ### Changed

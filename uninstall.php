@@ -1,6 +1,6 @@
 <?php
 /**
- * Newspack Nodes uninstall cleanup.
+ * Newspack Cache Cozy uninstall cleanup.
  *
  * Runs ONLY on plugin delete (WordPress defines WP_UNINSTALL_PLUGIN), never on
  * deactivate. Removes every `newspack_cache_cozy_` option this plugin created.
